@@ -33,6 +33,7 @@ function connect() {
 }
 const send = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
 const now = () => Date.now() / 1000 + clockOff;
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 // ---- keys ----
 const HANDLED = /^(Key[A-Z]|Digit\d|Comma|Period|Slash|Semicolon|Escape|Backspace)$/;
@@ -194,7 +195,7 @@ function drawRoll(c, ch, phase) {
   ch.layers.forEach((l) => l.notes.forEach((n) => { lo = Math.min(lo, n[2]); hi = Math.max(hi, n[2]); }));
   const rng = Math.max(12, hi - lo + 1), nh = Math.max(2, h / rng);
   ch.layers.forEach((l, li) => {
-    g.fillStyle = li % 2 ? "#c084fc" : "#7dd3fc";
+    g.fillStyle = css(["--accent", "--accent2", "--accent3"][li % 3]);
     for (let rep = 0; rep < span / l.length - 1e-6; rep++) {
       g.globalAlpha = rep ? 0.4 : 0.9;
       for (const [ph, dur, n] of l.notes) {
@@ -206,7 +207,7 @@ function drawRoll(c, ch, phase) {
   });
   g.globalAlpha = 1;
   const t = now(), x = (((t - S.t0) % span + span) % span) / span * w;
-  g.fillStyle = "#fff"; g.fillRect(x, 0, 1.5 * devicePixelRatio, h);
+  g.fillStyle = css("--text"); g.fillRect(x, 0, 1.5 * devicePixelRatio, h);
 }
 
 function frame() {
@@ -214,11 +215,11 @@ function frame() {
     const t = now();
     if (S.loop_len) $("#head").style.width = `${(((t - S.t0) % S.loop_len + S.loop_len) % S.loop_len) / S.loop_len * 100}%`;
     else $("#head").style.width = "0";
-    drawScope($("#livescope"), scopes[0], "#7dd3fc");
+    drawScope($("#livescope"), scopes[0], css("--accent"));
     document.querySelectorAll(".ch").forEach((el, i) => {
       const c = S.channels[i + 1];
       drawRoll(el.querySelector(".roll"), c);
-      drawScope(el.querySelector(".scope"), scopes[i + 1], c.muted ? "#3f4452" : "#c084fc");
+      drawScope(el.querySelector(".scope"), scopes[i + 1], css(c.muted ? "--mute" : "--accent2"));
     });
   }
   requestAnimationFrame(frame);
