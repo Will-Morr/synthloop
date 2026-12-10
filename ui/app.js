@@ -57,7 +57,7 @@ function buildChannels(st) {
     const el = document.createElement("div");
     el.className = "ch";
     el.innerHTML = `
-      <div class="ch-head"><span class="ch-key">${st.labels[k]}</span><span class="ch-keys">${keys.slice(1).join(" ")}</span></div>
+      <div class="ch-head"><span class="ch-key">${st.labels[k]}</span></div>
       <div class="ch-patch"></div>
       <canvas class="roll" height="54"></canvas>
       <canvas class="scope" height="40"></canvas>
@@ -88,6 +88,8 @@ function render(st) {
   const nb = st.loop_len ? Math.max(1, Math.round(st.loop_len / (bar / 4))) : 0;
   $("#beats").innerHTML = nb && nb <= 64 ? Array.from({ length: nb }, (_, i) => `<div class="${(i + 1) % 4 ? "" : "bar"}"></div>`).join("") : "";
   showError(st.error);
+  const opts = `<option value="">load session…</option>` + st.sessions.map((n) => `<option>${n}</option>`).join("");
+  if ($("#sload").innerHTML !== opts && document.activeElement !== $("#sload")) $("#sload").innerHTML = opts;
 
   const cur = st.patches.find((p) => p.file === st.live_patch);
   $("#livename").textContent = cur ? cur.name : "—";
@@ -155,6 +157,16 @@ function buildEditor(p) {
 $("#bpm").addEventListener("change", (e) => send({ t: "settings", bpm: +e.target.value }));
 $("#quant").addEventListener("change", (e) => { send({ t: "settings", quantize: e.target.checked }); e.target.blur(); });
 $("#master").addEventListener("input", (e) => send({ t: "master", v: +e.target.value }));
+$("#ssave").onclick = (e) => {
+  const n = $("#sname").value.trim();
+  if (n) send({ t: "save_session", name: n });
+  e.target.blur();
+};
+$("#sname").addEventListener("keydown", (e) => { if (e.key === "Enter") { $("#ssave").click(); e.target.blur(); } });
+$("#sload").addEventListener("change", (e) => {
+  if (e.target.value) { send({ t: "load_session", name: e.target.value }); $("#sname").value = e.target.value; }
+  e.target.blur();
+});
 $("#clearall").onclick = (e) => { send({ t: "clear_all" }); e.target.blur(); };
 
 // ---- drawing ----

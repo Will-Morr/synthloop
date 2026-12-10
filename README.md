@@ -24,9 +24,8 @@ Channels are the keyboard's diagonal columns, named by the bottom key: `Z X C V 
 | Key | Action |
 |---|---|
 | `Q` | start recording (press again to restart the take) |
-| bottom row `Z…/` | commit the take to that channel |
+| bottom row `Z…/` | while recording: commit the take to that channel; otherwise: mute / unmute it |
 | `Shift` + bottom row | clear channel |
-| home row `A…;` | mute / unmute channel |
 | `1…0` | choose live patch |
 | `Backspace` | undo last take |
 | `Esc` | cancel recording |

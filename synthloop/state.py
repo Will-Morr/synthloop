@@ -37,6 +37,9 @@ class State:
     def load(cls):
         if not config.SESSION_FILE.exists():
             return cls()
-        d = json.loads(config.SESSION_FILE.read_text())
-        d["channels"] = [Channel(**c) for c in d["channels"]]
+        return cls.from_dict(json.loads(config.SESSION_FILE.read_text()))
+
+    @classmethod
+    def from_dict(cls, d):
+        d = dict(d, channels=[Channel(**c) for c in d["channels"]])
         return cls(**d)

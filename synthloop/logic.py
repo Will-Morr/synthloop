@@ -1,9 +1,13 @@
 """Looper behaviour. Hot-reloaded on save; all state lives on `app` (see core.App)."""
+import json
 import math
+import re
 import time
+from dataclasses import asdict
 
 from . import config, osc
 from . import patches as P
+from .state import State
 
 LOOKAHEAD = 0.08  # seconds of loop events sent ahead as timestamped bundles
 PREROLL = 0.3     # notes this long before Q still count (people start playing as they hit Q)
@@ -11,7 +15,6 @@ SUBDIVS = (1, 2, 3, 4, 6, 8, 12, 16)
 MULTS = (2, 4)
 
 BOTTOM = {c[0]: i + 1 for i, c in enumerate(config.COLUMNS)}
-HOME = {c[1]: i + 1 for i, c in enumerate(config.COLUMNS)}
 NUMBER = {c[3]: i for i, c in enumerate(config.COLUMNS)}
 
 
@@ -39,8 +42,8 @@ def on_key(app, code, shift, now):
             clear_channel(app, ch)
         elif app.rec:
             commit(app, ch, now)
-    elif code in HOME:
-        set_mute(app, HOME[code], not st.channels[HOME[code]].muted)
+        else:
+            set_mute(app, ch, not st.channels[ch].muted)
     elif code in NUMBER:
         files = sorted(app.patches)
         if NUMBER[code] < len(files):
@@ -272,6 +275,57 @@ def tick(app, now):
     app.sched_until = b
 
 
+# ---- named sessions ----
+
+def session_files():
+    d = config.SESSIONS_DIR
+    return sorted(d.glob("*.json"), key=lambda f: -f.stat().st_mtime) if d.exists() else []
+
+
+def save_session(app, name):
+    name = re.sub(r"[^\w-]+", "-", name.strip()).strip("-")
+    if not name:
+        return
+    st = app.st
+    used = {l["patch"] for c in st.channels for l in c.layers} | {st.live_patch}
+    data = {"saved": time.strftime("%Y-%m-%d %H:%M:%S"), "state": asdict(st),
+            "patches": {f: (config.PATCH_DIR / f).read_text() for f in used if f in app.patches}}
+    config.SESSIONS_DIR.mkdir(exist_ok=True)
+    (config.SESSIONS_DIR / f"{name}.json").write_text(json.dumps(data))
+    config.log(f"session saved: {name} ({sum(len(c.layers) for c in st.channels)} takes)")
+
+
+def load_session(app, name):
+    data = json.loads((config.SESSIONS_DIR / f"{name}.json").read_text())
+    if any(c.layers for c in app.st.channels):
+        save_session(app, "_before-load")
+    # Restore saved patches without clobbering ones edited since: changed ones come back as copies.
+    remap = {}
+    for f, text in data["patches"].items():
+        path = config.PATCH_DIR / f
+        if not path.exists():
+            path.write_text(text)
+        elif path.read_text() != text:
+            new = f"{path.stem}-{name}.toml"
+            (config.PATCH_DIR / new).write_text(re.sub(r'^name = "(.*)"', rf'name = "\1 ({name})"', text, count=1, flags=re.M))
+            remap[f] = new
+    st = State.from_dict(data["state"])
+    st.live_patch = remap.get(st.live_patch, st.live_patch)
+    for c in st.channels:
+        c.patch = remap.get(c.patch, c.patch)
+        for l in c.layers:
+            l["patch"] = remap.get(l["patch"], l["patch"])
+    for ch in range(config.N_CH):
+        app.send_sc(osc.n_set(config.ch_group(ch), {"gate": 0}))
+    now = time.time()
+    st.t0 = now + 0.3  # restart loops from the top, after new synthdefs have loaded
+    app.sched_until, app.rec, app.st = now, None, st
+    app.load_patches()
+    set_master(app, st.master)
+    config.log(f"session loaded: {name} (saved {data['saved']})"
+               + (f", patches restored as copies: {remap}" if remap else ""))
+
+
 # ---- UI ----
 
 def handle_ui(app, msg):
@@ -299,6 +353,10 @@ def handle_ui(app, msg):
             if k in msg:
                 setattr(app.st, k, msg[k])
         app.changed()
+    elif t == "save_session":
+        save_session(app, msg["name"]); app.changed()
+    elif t == "load_session":
+        load_session(app, msg["name"]); app.changed()
     elif t == "patch_edit":
         app.edit_patch(msg["file"], msg["field"], msg["v"])
 
@@ -311,6 +369,7 @@ def snapshot(app):
         "master": st.master, "live_patch": st.live_patch, "midi": app.midi_port,
         "rec": app.rec["start"] if app.rec else None, "error": app.error,
         "labels": config.CH_LABELS, "columns": config.COLUMNS,
+        "sessions": [f.stem for f in session_files()],
         "patches": [{**p, "map": p["map"]} for _, p in sorted(app.patches.items())],
         "channels": [{
             "muted": c.muted, "patch": c.patch, "mix": c.mix,

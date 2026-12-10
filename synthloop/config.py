@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PATCH_DIR = ROOT / "patches"
 UI_DIR = ROOT / "ui"
 SESSION_FILE = ROOT / "session.json"
+SESSIONS_DIR = ROOT / "sessions"
 LOG_DIR = ROOT / "logs"
 
 SC_PORT = 57110

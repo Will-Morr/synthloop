@@ -19,6 +19,9 @@
   </div>
   <div class="group right">
     <label>master <input id="master" type="range" min="0" max="1" step="0.01"></label>
+    <input id="sname" type="text" placeholder="session name" spellcheck="false">
+    <button id="ssave">save</button>
+    <select id="sload"></select>
     <button id="clearall">clear all</button>
   </div>
 </header>
@@ -41,8 +44,8 @@
 </main>
 
 <footer>
-  <span><b>Q</b> record</span><span><b>Z…/</b> commit take to channel</span>
-  <span><b>⇧ Z…/</b> clear channel</span><span><b>A…;</b> mute / unmute</span>
+  <span><b>Q</b> record</span><span><b>Z…/</b> commit take to channel (while recording)</span>
+  <span><b>Z…/</b> mute / unmute (when not recording)</span><span><b>⇧ Z…/</b> clear channel</span>
   <span><b>1…0</b> live patch</span><span><b>⌫</b> undo last take</span><span><b>Esc</b> cancel rec</span>
 </footer>
 <script src="app.js"></script>
