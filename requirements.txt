@@ -1,0 +1,6 @@
+supriya==26.10b1
+python-rtmidi==1.5.8
+python-osc==1.10.3
+websockets==17.4
+watchfiles==1.3.0
+tomli-w==1.2.0

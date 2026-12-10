@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynthLoop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">synth<span>loop</span></div>
+  <div class="pill" id="midi"><i></i><span>no midi</span></div>
+  <div class="pill" id="conn"><i></i><span>core</span></div>
+  <div class="pill rec" id="rec">REC <span></span></div>
+  <div class="group">
+    <label>BPM <input id="bpm" type="number" min="30" max="300" step="1"></label>
+    <label class="check"><input id="quant" type="checkbox"> snap bars</label>
+    <span id="looplen" class="dim">no loop</span>
+  </div>
+  <div class="group right">
+    <label>master <input id="master" type="range" min="0" max="1" step="0.01"></label>
+    <button id="clearall">clear all</button>
+  </div>
+</header>
+<div id="progress"><div id="beats"></div><div id="head"></div></div>
+<div id="error" hidden></div>
+
+<main>
+  <section id="live">
+    <div class="live-top">
+      <div><div class="tag">LIVE</div><div id="livename" class="pname"></div></div>
+      <canvas id="livescope" height="70"></canvas>
+    </div>
+    <div id="patchlist"></div>
+  </section>
+  <section id="channels"></section>
+  <section id="editor">
+    <h2>patch · <span id="edname"></span> <span class="dim" id="edfile"></span></h2>
+    <div id="edbody"></div>
+  </section>
+</main>
+
+<footer>
+  <span><b>Q</b> record</span><span><b>Z…/</b> commit take to channel</span>
+  <span><b>⇧ Z…/</b> clear channel</span><span><b>A…;</b> mute / unmute</span>
+  <span><b>1…0</b> live patch</span><span><b>⌫</b> undo last take</span><span><b>Esc</b> cancel rec</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

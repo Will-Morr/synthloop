@@ -1,0 +1,30 @@
+name = "Sine Keys"
+
+[osc]
+wave = "sine"
+wave2 = "sine"
+semi2 = 12.0
+mix = 0.25
+
+[env]
+attack = 0.003
+decay = 0.8
+sustain = 0.3
+release = 0.6
+
+[filter]
+type = "none"
+
+[lfo]
+rate = 5.0
+
+[voice]
+amp = 0.4
+
+[fx]
+reverb = 0.35
+
+[map.modwheel]
+param = "lfo_pitch"
+min = 0.0
+max = 0.5

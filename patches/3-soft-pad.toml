@@ -1,0 +1,39 @@
+name = "Soft Pad"
+
+[osc]
+wave = "tri"
+wave2 = "saw"
+semi2 = 12.0
+detune = 6.0
+mix = 0.3
+
+[env]
+attack = 0.6
+decay = 1.0
+sustain = 0.8
+release = 1.8
+
+[filter]
+type = "lpf"
+cutoff = 1400.0
+res = 0.1
+env_amt = 0.5
+
+[lfo]
+rate = 0.3
+cutoff = 0.5
+
+[voice]
+amp = 0.25
+
+[fx]
+delay = 0.3
+delay_time = 0.5
+delay_fb = 0.5
+reverb = 0.6
+room = 0.9
+
+[map.modwheel]
+param = "lfo_pitch"
+min = 0.0
+max = 0.4

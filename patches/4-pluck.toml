@@ -1,0 +1,35 @@
+name = "Pluck"
+
+[osc]
+wave = "square"
+wave2 = "saw"
+semi2 = 7.0
+mix = 0.2
+pw = 0.25
+
+[env]
+attack = 0.001
+decay = 0.18
+sustain = 0.0
+release = 0.2
+
+[filter]
+type = "lpf"
+cutoff = 900.0
+res = 0.5
+env_amt = 6.0
+keytrack = 1.0
+
+[voice]
+amp = 0.4
+
+[fx]
+delay = 0.35
+delay_time = 0.1875
+delay_fb = 0.45
+reverb = 0.2
+
+[map.modwheel]
+param = "env_amt"
+min = 0.5
+max = 12.0

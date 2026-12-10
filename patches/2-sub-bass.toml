@@ -1,0 +1,32 @@
+name = "Sub Bass"
+
+[osc]
+wave = "square"
+wave2 = "sine"
+semi2 = -12.0
+mix = 0.6
+pw = 0.35
+
+[env]
+attack = 0.002
+decay = 0.3
+sustain = 0.6
+release = 0.12
+
+[filter]
+type = "moog"
+cutoff = 500.0
+res = 0.4
+env_amt = 3.0
+
+[voice]
+amp = 0.5
+
+[fx]
+drive = 0.3
+
+[map.modwheel]
+param = "cutoff"
+min = 120.0
+max = 3000.0
+curve = "exp"
