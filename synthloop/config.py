@@ -43,3 +43,10 @@ CH_LABELS = ["LIVE", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"]
 
 # Named MIDI inputs usable in patch [map] tables
 INPUTS = {"modwheel": 1, "slider": 7, "volume": 7, "sustain": 64}
+
+
+def log(*parts):
+    import time
+    t = time.time()
+    stamp = time.strftime("%H:%M:%S", time.localtime(t)) + f".{int(t % 1 * 1000):03d}"
+    print(stamp, *parts, flush=True)

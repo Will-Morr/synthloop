@@ -88,9 +88,9 @@ def pick_port(ports):
 def main():
     try:
         os.sched_setscheduler(0, os.SCHED_FIFO, os.sched_param(70))
-        print("livepath: realtime priority on", flush=True)
+        config.log("livepath: realtime priority on")
     except PermissionError:
-        print("livepath: no realtime priority (join the 'pipewire' group)", flush=True)
+        config.log("livepath: no realtime priority (join the 'pipewire' group)")
 
     cfg_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     cfg_sock.bind(("127.0.0.1", config.LIVE_CFG_PORT))
@@ -101,6 +101,7 @@ def main():
     while True:
         ports = midi.get_ports()
         if port_name and port_name not in ports:
+            config.log(f"livepath: disconnected {port_name}")
             midi.close_port()
             port_name = None
             for node in list(held.values()) + list(sustained):
@@ -113,7 +114,7 @@ def main():
                 midi.ignore_types(sysex=True, timing=True, active_sense=True)
                 midi.set_callback(on_midi)
                 port_name = ports[i]
-                print(f"livepath: connected {port_name}", flush=True)
+                config.log(f"livepath: connected {port_name}")
         out.sendto(json.dumps({"status": port_name}).encode(), CORE)
         try:
             data, _ = cfg_sock.recvfrom(65536)

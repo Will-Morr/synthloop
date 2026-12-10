@@ -8,9 +8,12 @@ Python runs the looper, and a dark web UI shows waveforms and patch controls.
 ## Run
 
 ```bash
-./synthloop.sh      # boots scsynth + livepath if needed, opens the UI window
+./synthloop.sh      # starts the `synthloop` user service, opens the UI, follows logs (Ctrl+C detaches)
 ./stop.sh           # stops everything (scsynth and livepath persist otherwise)
 ```
+
+Logs are in `logs/`: `core.log` (looper actions, commits with take length, MIDI and UI connects, reloads,
+scheduler stalls), `livepath.log`, and `scsynth.log`, all timestamped except scsynth's.
 
 Needs `supercollider-server pipewire-jack` (apt). For realtime priority, be in the `pipewire` group.
 

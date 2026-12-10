@@ -19,8 +19,11 @@ NUMBER = {c[3]: i for i, c in enumerate(config.COLUMNS)}
 def on_key(app, code, shift, now):
     st = app.st
     if code == "KeyQ":
+        config.log("rec: start" if app.rec is None else "rec: restart")
         app.rec = {"start": now, "events": [], "cc": dict(app.cc_state)}
     elif code == "Escape":
+        if app.rec:
+            config.log("rec: cancelled")
         app.rec = None
     elif code == "Backspace":
         undo(app)
@@ -96,6 +99,7 @@ def commit(app, ch, now):
         close(n, now)
     notes.extend([t_on, now - t_on, n, vel, a] for t_on, n, vel, a in deferred)
     if not notes:
+        config.log(f"commit {config.CH_LABELS[ch]}: no notes recorded, ignored")
         return
 
     first = min(n[0] for n in notes)
@@ -127,6 +131,9 @@ def commit(app, ch, now):
     c.layers.append(layer)
     c.patch = st.live_patch
     st.history.append([ch, layer["id"]])
+    config.log(f"commit {config.CH_LABELS[ch]}: {len(layer['notes'])} notes, {length:.3f}s "
+               f"({length * st.bpm / 240:.2f} bars, played {raw:.3f}s), loop {st.loop_len:.3f}s, "
+               f"patch {st.live_patch}, take {len(c.layers)}")
     apply_channel(app, ch)
     if c.muted:
         set_mute(app, ch, False)
@@ -137,6 +144,7 @@ def undo(app):
     if not st.history:
         return
     ch, lid = st.history.pop()
+    config.log(f"undo: removed take from {config.CH_LABELS[ch]}")
     c = st.channels[ch]
     c.layers = [l for l in c.layers if l["id"] != lid]
     app.send_sc(osc.n_set(config.ch_group(ch), {"gate": 0}))
@@ -146,6 +154,8 @@ def undo(app):
 
 def clear_channel(app, ch):
     st = app.st
+    if st.channels[ch].layers:
+        config.log(f"clear {config.CH_LABELS[ch]}")
     st.channels[ch].layers = []
     st.history = [h for h in st.history if h[0] != ch]
     app.send_sc(osc.n_set(config.ch_group(ch), {"gate": 0}))
@@ -160,12 +170,14 @@ def clear_all(app):
 
 def _maybe_reset(app):
     """Empty looper -> next take sets a fresh loop length."""
-    if not any(c.layers for c in app.st.channels):
+    if not any(c.layers for c in app.st.channels) and app.st.loop_len:
+        config.log("looper empty: next take sets loop length")
         app.st.loop_len = None
 
 
 def set_mute(app, ch, muted):
     app.st.channels[ch].muted = muted
+    config.log(f"{'mute' if muted else 'unmute'} {config.CH_LABELS[ch]}")
     app.send_sc(osc.n_set(config.strip_node(ch), {"mute": float(muted)}))
     if muted:
         app.send_sc(osc.n_set(config.ch_group(ch), {"gate": 0}))
@@ -175,6 +187,7 @@ def set_mute(app, ch, muted):
 
 def select_patch(app, file):
     st = app.st
+    config.log(f"live patch: {file}")
     st.live_patch = file
     app.cc_state = {}
     p = app.patches[file]

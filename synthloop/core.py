@@ -75,7 +75,7 @@ class App:
             fn(self, *args)
         except Exception:
             self.error = traceback.format_exc(limit=3)
-            print(self.error, flush=True)
+            config.log(self.error)
             self.broadcast({"t": "error", "error": self.error})
 
     # -- patches --
@@ -88,6 +88,7 @@ class App:
                 loaded[f.name] = p
             except Exception as e:
                 errors.append(f"{f.name}: {e}")
+                config.log("patch error:", errors[-1])
         self.patches = loaded
         self.error = "\n".join(errors) or None
         if self.st.live_patch not in loaded and loaded:
@@ -119,7 +120,7 @@ class App:
         elif m.address == "/done":
             self.pending_done -= 1
         elif m.address == "/fail" and "not found" not in str(m.params):
-            print("scsynth:", m.params, flush=True)
+            config.log("scsynth:", m.params)
 
     async def ensure_scsynth(self):
         for attempt in range(44):
@@ -130,7 +131,7 @@ class App:
             if attempt == 3:
                 # running but deaf means its audio callback stalled; replace it
                 subprocess.run(["pkill", "-x", "scsynth"])
-                print("core: booting scsynth", flush=True)
+                config.log("core: booting scsynth")
                 spawn(["pw-jack", "-p", str(config.SC_QUANTUM), "-s", "48000", "scsynth", "-u", str(config.SC_PORT),
                        "-i", "0", "-o", "2", "-R", "0", "-m", "131072", "-a", "1024"], "scsynth")
         raise SystemExit("scsynth did not start; see logs/scsynth.log")
@@ -165,6 +166,7 @@ class App:
         if "status" in msg:
             self.live_seen = time.time()
             if msg["status"] != self.midi_port:
+                config.log("midi:", msg["status"] or "disconnected")
                 self.midi_port = msg["status"]
                 self.broadcast(logic.snapshot(self))
         else:
@@ -174,7 +176,7 @@ class App:
         await asyncio.sleep(1.5)  # an existing livepath announces itself within ~1s
         while True:
             if time.time() - self.live_seen > 3:
-                print("core: starting livepath", flush=True)
+                config.log("core: starting livepath")
                 spawn([sys.executable, "-m", "synthloop.livepath"], "livepath")
                 await asyncio.sleep(1.5)
                 self.send_live(logic.live_config(self))
@@ -235,6 +237,7 @@ async def main():
 
     async def ws_handler(ws):
         app.clients.add(ws)
+        config.log(f"ui: connected ({len(app.clients)} open)")
         await ws.send(json.dumps(logic.snapshot(app)))
         try:
             async for raw in ws:
@@ -243,10 +246,16 @@ async def main():
             pass
         finally:
             app.clients.discard(ws)
+            config.log(f"ui: disconnected ({len(app.clients)} open)")
 
     async def scheduler():
+        last = time.time()
         while True:
-            app.run_logic(logic.tick, time.time())
+            now = time.time()
+            if now - last > 0.05:  # loop events are sent 80ms ahead; stalls near that cause late notes
+                config.log(f"scheduler: stalled {(now - last) * 1000:.0f} ms")
+            last = now
+            app.run_logic(logic.tick, now)
             await asyncio.sleep(0.01)
 
     async def scope_pump():
@@ -266,33 +275,34 @@ async def main():
     async def watcher():
         global logic
         async for changes in awatch(config.PATCH_DIR, config.UI_DIR, config.ROOT / "synthloop"):
-            files = {os.path.basename(p) for _, p in changes if "__pycache__" not in p}
+            files = {os.path.basename(p) for _, p in changes
+                     if "__pycache__" not in p and not os.path.basename(p).startswith("sed")}
             if any(f.endswith(".toml") for f in files):
                 app.load_patches()
-            if files & {"core.py", "state.py", "config.py", "osc.py"}:
-                print("core: restarting for", files, flush=True)
-                config.SESSION_FILE.write_text(app.st.to_json())
-                os.execv(sys.executable, [sys.executable, "-m", "synthloop.core", "--no-window"])
             if "livepath.py" in files:
                 app.send_live({"quit": True})
                 app.live_seen = 0
+            if files & {"core.py", "state.py", "config.py", "osc.py"}:
+                config.log("core: restarting for", files)
+                config.SESSION_FILE.write_text(app.st.to_json())
+                os.execv(sys.executable, [sys.executable, "-m", "synthloop.core", "--no-window"])
             if "patches.py" in files or "logic.py" in files:
                 try:
                     importlib.reload(P)
                     logic = importlib.reload(logic)
                     app.load_patches()
                     app.error = None
-                    print("core: reloaded", files, flush=True)
+                    config.log("core: reloaded", files)
                 except Exception:
                     app.error = traceback.format_exc(limit=3)
-                    print(app.error, flush=True)
+                    config.log(app.error)
             ui = [f for f in files if (config.UI_DIR / f).exists()]
             if ui:
                 app.broadcast({"t": "reload", "css_only": all(f.endswith(".css") for f in ui)})
             app.broadcast(logic.snapshot(app))
 
     async with serve(ws_handler, "127.0.0.1", config.HTTP_PORT, process_request=http):
-        print(f"core: UI at http://127.0.0.1:{config.HTTP_PORT}", flush=True)
+        config.log(f"core: UI at http://127.0.0.1:{config.HTTP_PORT}")
         if "--no-window" not in sys.argv:
             loop.call_later(2.5, open_window, app)
         await asyncio.gather(scheduler(), scope_pump(), saver(), watcher(), app.ensure_livepath())
