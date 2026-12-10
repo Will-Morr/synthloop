@@ -4,6 +4,7 @@ scsynth and livepath run as separate long-lived processes, so restarting core
 (automatic when core.py/state.py change) doesn't drop audio or MIDI.
 """
 import asyncio
+import collections
 import importlib
 import json
 import mimetypes
@@ -36,6 +37,7 @@ class App:
         self.clients = set()
         self.cc_state = {}
         self.rec = None
+        self.recent = collections.deque(maxlen=1024)  # recent MIDI events, for record pre-roll
         self.sched_until = 0.0
         self.next_node = config.LOOP_NODE_RANGE[0]
         self.midi_port = None

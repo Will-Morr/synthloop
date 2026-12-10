@@ -6,6 +6,7 @@ from . import config, osc
 from . import patches as P
 
 LOOKAHEAD = 0.08  # seconds of loop events sent ahead as timestamped bundles
+PREROLL = 0.3     # notes this long before Q still count (people start playing as they hit Q)
 SUBDIVS = (1, 2, 3, 4, 6, 8, 12, 16)
 MULTS = (2, 4)
 
@@ -19,8 +20,13 @@ NUMBER = {c[3]: i for i, c in enumerate(config.COLUMNS)}
 def on_key(app, code, shift, now):
     st = app.st
     if code == "KeyQ":
-        config.log("rec: start" if app.rec is None else "rec: restart")
-        app.rec = {"start": now, "events": [], "cc": dict(app.cc_state)}
+        pre = [(t, m) for t, m in app.recent if t >= now - PREROLL]
+        missed = sum(1 for t, m in app.recent
+                     if now - 2 <= t < now - PREROLL and m[0] & 0xF0 == 0x90 and m[2] > 0)
+        pre_notes = sum(1 for t, m in pre if m[0] & 0xF0 == 0x90 and m[2] > 0)
+        config.log(f"rec: {'start' if app.rec is None else 'restart'} "
+                   f"(pre-roll kept {pre_notes} notes, {missed} earlier notes in last 2s not included)")
+        app.rec = {"start": now, "events": pre, "cc": dict(app.cc_state)}
     elif code == "Escape":
         if app.rec:
             config.log("rec: cancelled")
@@ -45,6 +51,7 @@ def on_key(app, code, shift, now):
 
 
 def on_midi(app, t, m):
+    app.recent.append((t, m))
     kind = m[0] & 0xF0
     if kind == 0xB0:
         app.cc_state[m[1]] = m[2]
@@ -110,7 +117,7 @@ def commit(app, ch, now):
             bar = 240 / st.bpm
             length = max(1, round(raw / bar)) * bar
         st.loop_len, st.t0 = length, first
-        app.sched_until = now
+        app.sched_until = now - 0.005  # so the first note's repeat at exactly `now` isn't skipped
     else:
         cands = [st.loop_len / k for k in SUBDIVS] + [st.loop_len * k for k in MULTS]
         length = min(cands, key=lambda c: abs(math.log(raw / c)))
@@ -233,7 +240,9 @@ def tick(app, now):
     st = app.st
     if not st.loop_len:
         return
-    a, b = max(app.sched_until, now), now + LOOKAHEAD
+    # resume from where we left off (events up to a tick late still play); skip ahead after long stalls
+    a = app.sched_until if now - app.sched_until < 0.2 else now
+    b = now + LOOKAHEAD
     if b <= a:
         return
     for ch in range(1, config.N_CH):
@@ -268,7 +277,11 @@ def tick(app, now):
 def handle_ui(app, msg):
     t = msg["t"]
     if t == "key":
-        on_key(app, msg["code"], msg.get("shift", False), time.time())
+        now = time.time()
+        ts = msg.get("ts", now)  # browser keydown time: same clock, excludes UI->core delay
+        if now - ts > 0.03:
+            config.log(f"key {msg['code']}: arrived {(now - ts) * 1000:.0f} ms late")
+        on_key(app, msg["code"], msg.get("shift", False), min(ts, now))
     elif t == "mix":
         set_mix(app, msg["ch"], msg["param"], float(msg["v"]))
     elif t == "master":

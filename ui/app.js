@@ -43,7 +43,7 @@ addEventListener("keydown", (e) => {
   if (t.tagName === "INPUT" && t.type !== "range" && t.type !== "checkbox") return;
   if (!HANDLED.test(e.code)) return;
   e.preventDefault();
-  send({ t: "key", code: e.code, shift: e.shiftKey });
+  send({ t: "key", code: e.code, shift: e.shiftKey, ts: (performance.timeOrigin + e.timeStamp) / 1000 });
   const ch = S && S.columns.findIndex((c) => c[0] === e.code);
   if (ch >= 0) { const el = document.querySelectorAll(".ch")[ch]; el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 150); }
 });
